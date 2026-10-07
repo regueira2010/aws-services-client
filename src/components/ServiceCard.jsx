@@ -31,12 +31,20 @@ export default function ServiceCard({ service }) {
     <div className="bg-white rounded-2xl border border-gray-200/80 p-5 flex flex-col justify-between shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-md hover:border-blue-300/80 transition-all duration-200 cursor-pointer group h-full">
       {/* Header */}
       <div className="flex items-start gap-4 mb-3">
-        <div className="w-12 h-12 shrink-0 bg-gray-50 border border-gray-100 rounded-xl flex items-center justify-center p-2.5">
+        <div className="w-12 h-12 shrink-0 bg-gray-50 border border-gray-100 rounded-xl flex items-center justify-center p-2.5 overflow-hidden">
           <img
             src={service.icon.url}
             alt={service.name}
             className="w-full h-full object-contain select-none group-hover:scale-105 transition-transform"
             loading="lazy"
+            onError={(e) => {
+              // Fallback sutil si el icono falla
+              e.currentTarget.style.display = 'none';
+              if (e.currentTarget.parentElement) {
+                e.currentTarget.parentElement.innerText = 'AWS';
+                e.currentTarget.parentElement.className = 'w-12 h-12 shrink-0 bg-blue-50 text-blue-600 font-bold text-xs rounded-xl flex items-center justify-center border border-blue-100';
+              }
+            }}
           />
         </div>
         <div className="flex-1 min-w-0">

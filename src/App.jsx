@@ -3,14 +3,15 @@ import Header from "./components/Header";
 import CatalogFilters from "./components/CatalogFilters";
 import ServiceCard from "./components/ServiceCard";
 import ServiceDetailModal from "./components/ServiceDetailModal";
+import Pagination from "./components/Pagination";
+import Footer from "./components/Footer";
 import { CatalogSkeletonGrid } from "./components/CatalogSkeleton";
 import { fetchAwsServicesCatalog, ApiError } from "./services/awsApi";
 import { useDebounce } from "./hooks/useDebounce";
-import {
-  getFreeTierCategory,
-  normalizeSearchText,
-} from "./utils/serviceFilters";
+import { getFreeTierCategory, normalizeSearchText } from "./utils/serviceFilters";
 import { Info, AlertTriangle, RefreshCw } from "lucide-react";
+
+const STORAGE_PAGE_SIZE_KEY = "aws_catalog_items_per_page";
 
 export default function App() {
   const [awsData, setAwsData] = useState(null);
@@ -32,11 +33,26 @@ export default function App() {
     scope: "All",
   });
 
+  // Paginación
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(() => {
+    const saved = localStorage.getItem(STORAGE_PAGE_SIZE_KEY);
+    return saved ? Number(saved) : 20;
+  });
+
   const [activeServiceDetails, setActiveServiceDetails] = useState(null);
 
-  // Sincronizar debouncedSearch con filters.search
+  // Guardar preferencia de tamaño de página
+  const handleItemsPerPageChange = (size) => {
+    setItemsPerPage(size);
+    setCurrentPage(1);
+    localStorage.setItem(STORAGE_PAGE_SIZE_KEY, size.toString());
+  };
+
+  // Sincronizar debouncedSearch con filters.search y reiniciar a página 1
   useEffect(() => {
     setFilters((prev) => ({ ...prev, search: debouncedSearch }));
+    setCurrentPage(1);
   }, [debouncedSearch]);
 
   const loadData = useCallback(async (force = false) => {
@@ -109,9 +125,10 @@ export default function App() {
       status: "All",
       scope: "All",
     });
+    setCurrentPage(1);
   }, []);
 
-  // Filtrado optimizado
+  // Filtrado reactivo en memoria
   const filteredServices = useMemo(() => {
     const { search, category, certification, freeTierCategory, status, scope } = filters;
     const normalizedSearch = normalizeSearchText(search);
@@ -157,9 +174,23 @@ export default function App() {
     });
   }, [filters, services]);
 
+  // Cálculos de Paginación
+  const totalPages = Math.ceil(filteredServices.length / itemsPerPage) || 1;
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+  const paginatedServices = useMemo(() => {
+    return filteredServices.slice(startIndex, endIndex);
+  }, [filteredServices, startIndex, endIndex]);
+
+  const handlePageChange = (newPage) => {
+    setCurrentPage(newPage);
+    // Desplazamiento suave al tope del catálogo
+    window.scrollTo({ top: 120, behavior: "smooth" });
+  };
+
   return (
-    <div className="bg-[#F8FAFC] min-h-screen text-gray-800 antialiased flex flex-col">
-      {/* Header Desacoplado */}
+    <div className="bg-[#F8FAFC] min-h-screen text-gray-800 antialiased flex flex-col justify-between">
+      {/* Navbar Superior */}
       <Header
         info={awsData?.info}
         isCached={isCached}
@@ -167,7 +198,7 @@ export default function App() {
         onRefresh={() => loadData(true)}
       />
 
-      {/* Main Content */}
+      {/* Contenedor Principal */}
       <main className="max-w-7xl mx-auto px-4 py-6 sm:px-6 lg:px-8 flex-1 w-full">
         {/* Banner de Error RFC 7807 o Red */}
         {error && (
@@ -206,7 +237,10 @@ export default function App() {
           searchInput={searchInput}
           setSearchInput={setSearchInput}
           filters={filters}
-          setFilters={setFilters}
+          setFilters={(update) => {
+            setFilters(update);
+            setCurrentPage(1);
+          }}
           categoryOptions={categoryOptions}
           certificationOptions={certificationOptions}
           freeTierOptions={freeTierOptions}
@@ -217,26 +251,58 @@ export default function App() {
           hasActiveFilters={hasActiveFilters}
         />
 
-        {/* Contenido / Grilla de Servicios */}
-        <div className="mt-6">
+        {/* Barra superior compacta con conteo y selector de cantidad */}
+        {!loading && filteredServices.length > 0 && (
+          <div className="mt-6 mb-3">
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              onPageChange={handlePageChange}
+              itemsPerPage={itemsPerPage}
+              onItemsPerPageChange={handleItemsPerPageChange}
+              totalItems={filteredServices.length}
+              startIndex={startIndex}
+              endIndex={endIndex}
+              compact={true}
+            />
+          </div>
+        )}
+
+        {/* Grilla de Servicios */}
+        <div className="mt-3">
           {loading ? (
-            <CatalogSkeletonGrid count={6} />
+            <CatalogSkeletonGrid count={itemsPerPage > 20 ? 12 : itemsPerPage} />
           ) : filteredServices.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredServices.map((service) => (
-                <div
-                  key={service.id || service.slug}
-                  onClick={(e) => {
-                    if (!e.target.closest("button") && !e.target.closest("a")) {
-                      setActiveServiceDetails(service);
-                    }
-                  }}
-                  className="cursor-pointer"
-                >
-                  <ServiceCard service={service} />
-                </div>
-              ))}
-            </div>
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {paginatedServices.map((service) => (
+                  <div
+                    key={service.id || service.slug}
+                    onClick={(e) => {
+                      if (!e.target.closest("button") && !e.target.closest("a")) {
+                        setActiveServiceDetails(service);
+                      }
+                    }}
+                    className="cursor-pointer"
+                  >
+                    <ServiceCard service={service} />
+                  </div>
+                ))}
+              </div>
+
+              {/* Barra de Paginación Completa Inferior */}
+              <Pagination
+                currentPage={currentPage}
+                totalPages={totalPages}
+                onPageChange={handlePageChange}
+                itemsPerPage={itemsPerPage}
+                onItemsPerPageChange={handleItemsPerPageChange}
+                totalItems={filteredServices.length}
+                startIndex={startIndex}
+                endIndex={endIndex}
+                compact={false}
+              />
+            </>
           ) : (
             <div className="text-center py-16 bg-white rounded-2xl border border-gray-200 shadow-xs">
               <Info className="w-12 h-12 text-gray-400 mx-auto mb-3" />
@@ -259,6 +325,12 @@ export default function App() {
           )}
         </div>
       </main>
+
+      {/* Footer */}
+      <Footer
+        totalServices={services.length}
+        version={awsData?.info?.version}
+      />
 
       {/* Modal Accesible de Detalles */}
       {activeServiceDetails && (
