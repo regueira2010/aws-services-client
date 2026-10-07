@@ -82,28 +82,56 @@ export default function App() {
 
   const services = useMemo(() => awsData?.results || [], [awsData]);
 
-  // Opciones de filtros
+  // Opciones de filtros con conteos basados en la API
   const categoryOptions = useMemo(() => {
-    return [...new Map(
-      services.map((service) => [
-        service.category?.slug,
-        { name: service.category?.name, slug: service.category?.slug },
-      ]).filter(([slug]) => Boolean(slug))
-    ).values()].sort((a, b) => a.name.localeCompare(b.name));
+    const map = new Map();
+    services.forEach((service) => {
+      const slug = service.category?.slug;
+      const name = service.category?.name;
+      if (slug && name) {
+        if (!map.has(slug)) {
+          map.set(slug, { name, slug, count: 0 });
+        }
+        map.get(slug).count += 1;
+      }
+    });
+    return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
   }, [services]);
 
   const certificationOptions = useMemo(() => {
-    return [...new Set(
-      services.flatMap((service) => service.learning?.certifications || []),
-    )].sort();
+    const map = new Map();
+    services.forEach((service) => {
+      (service.learning?.certifications || []).forEach((cert) => {
+        map.set(cert, (map.get(cert) || 0) + 1);
+      });
+    });
+    return [...map.entries()]
+      .map(([code, count]) => ({ code, count }))
+      .sort((a, b) => a.code.localeCompare(b.code));
   }, [services]);
 
   const freeTierOptions = useMemo(() => {
-    return [...new Set(services.map(getFreeTierCategory))].sort();
+    const map = new Map();
+    services.forEach((service) => {
+      const category = getFreeTierCategory(service);
+      map.set(category, (map.get(category) || 0) + 1);
+    });
+    return [...map.entries()]
+      .map(([category, count]) => ({ category, count }))
+      .sort((a, b) => a.category.localeCompare(b.category));
   }, [services]);
 
   const statusOptions = useMemo(() => {
-    return [...new Set(services.map((s) => s.metadata?.status).filter(Boolean))].sort();
+    const map = new Map();
+    services.forEach((service) => {
+      const st = service.metadata?.status;
+      if (st) {
+        map.set(st, (map.get(st) || 0) + 1);
+      }
+    });
+    return [...map.entries()]
+      .map(([status, count]) => ({ status, count }))
+      .sort((a, b) => a.status.localeCompare(b.status));
   }, [services]);
 
   const hasActiveFilters = Boolean(

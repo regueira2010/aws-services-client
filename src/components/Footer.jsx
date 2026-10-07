@@ -116,7 +116,7 @@ export default function Footer({ totalServices = 280, version = "1.0.0" }) {
 
         {/* Barra Inferior de Copyright */}
         <div className="pt-6 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-gray-400">
-          <p>© {new Date().getFullYear()} AWS Cloud Catalog. Datos obtenidos de la API oficial.</p>
+          <p>© {new Date().getFullYear()} AWS Cloud Catalog. Datos obtenidos de la API Educativa.</p>
           <p>Amazon Web Services y el logotipo de AWS son marcas comerciales registradas de Amazon.com, Inc.</p>
         </div>
       </div>

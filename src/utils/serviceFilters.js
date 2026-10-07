@@ -8,13 +8,17 @@ export const FREE_TIER_LABELS = {
 
 export const CERTIFICATION_TITLES = {
   "AIF-C01": "AWS Certified AI Practitioner",
+  "AIB-C01": "AWS Certified Generative AI Builder - Specialty",
+  "AGD-C01": "AWS Certified Game Developer - Specialty",
   "ANS-C01": "AWS Certified Advanced Networking - Specialty",
   "CLF-C02": "AWS Certified Cloud Practitioner",
   "DBS-C01": "AWS Certified Database - Specialty",
   "DEA-C01": "AWS Certified Data Engineer - Associate",
+  "DOP-C02": "AWS Certified DevOps Engineer - Professional",
   "DVA-C02": "AWS Certified Developer - Associate",
   "MLA-C01": "AWS Certified Machine Learning Engineer - Associate",
   "SAA-C03": "AWS Certified Solutions Architect - Associate",
+  "SAP-C02": "AWS Certified Solutions Architect - Professional",
   "SCS-C02": "AWS Certified Security - Specialty",
   "SOA-C02": "AWS Certified SysOps Administrator - Associate",
 };
@@ -33,7 +37,7 @@ export function getFreeTierCategory(service) {
   const type = pricing?.free_tier_type;
 
   if (pricing?.free_tier_category) return pricing.free_tier_category;
-  if (FREE_TIER_LABELS[type]) return FREE_TIER_LABELS[type];
+  if (type && FREE_TIER_LABELS[type]) return FREE_TIER_LABELS[type];
 
   return service.details?.free_tier
     ? "Gratis con límite mensual permanente"
