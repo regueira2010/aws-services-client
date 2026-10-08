@@ -22,7 +22,7 @@ export default function ServiceDetailModal({ service, onClose }) {
 
   if (!service) return null;
 
-  const isHttps = (url) => typeof url === "string" && (url.startsWith("https://") || url.startsWith("/"));
+  const isHttps = (url) => typeof url === "string" && /^https:\/\/[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/i.test(url);
   const docUrl = service.details?.documentation_url || service.details?.aws_doc_url || service.documentation_url;
 
   return (

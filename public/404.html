@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>AWS Cloud Catalog - Redireccionando...</title>
+    <script>
+      // Redirige cualquier ruta no encontrada a la raíz de la SPA preservando query strings
+      var path = window.location.pathname;
+      var repo = '/aws-services-client';
+      if (path.startsWith(repo)) {
+        window.location.replace(repo + '/');
+      } else {
+        window.location.replace('/');
+      }
+    </script>
+  </head>
+  <body>
+    <p>Redireccionando al catálogo...</p>
+  </body>
+</html>

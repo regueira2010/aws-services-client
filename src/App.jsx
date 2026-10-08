@@ -1,11 +1,12 @@
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, lazy, Suspense } from "react";
 import Header from "./components/Header";
 import CatalogFilters from "./components/CatalogFilters";
 import ServiceCard from "./components/ServiceCard";
-import ServiceDetailModal from "./components/ServiceDetailModal";
 import Pagination from "./components/Pagination";
 import Footer from "./components/Footer";
 import { CatalogSkeletonGrid } from "./components/CatalogSkeleton";
+
+const ServiceDetailModal = lazy(() => import("./components/ServiceDetailModal"));
 import {
   fetchAwsServicesCatalog,
   getActiveEnvironment,
@@ -378,12 +379,14 @@ export default function App() {
         version={awsData?.info?.version}
       />
 
-      {/* Modal Accesible de Detalles */}
+      {/* Modal Accesible de Detalles con Lazy Loading */}
       {activeServiceDetails && (
-        <ServiceDetailModal
-          service={activeServiceDetails}
-          onClose={() => setActiveServiceDetails(null)}
-        />
+        <Suspense fallback={null}>
+          <ServiceDetailModal
+            service={activeServiceDetails}
+            onClose={() => setActiveServiceDetails(null)}
+          />
+        </Suspense>
       )}
     </div>
   );

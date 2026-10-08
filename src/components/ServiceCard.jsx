@@ -19,7 +19,7 @@ export default function ServiceCard({ service }) {
 
   // Priorizar documentation_url de la API con fallback seguro
   const rawDocUrl = service.details?.documentation_url || service.details?.aws_doc_url || service.documentation_url;
-  const docUrl = typeof rawDocUrl === 'string' && rawDocUrl.startsWith('https://') ? rawDocUrl : null;
+  const docUrl = typeof rawDocUrl === 'string' && /^https:\/\/[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/i.test(rawDocUrl) ? rawDocUrl : null;
 
   return (
     <div className="bg-white rounded-2xl border border-gray-200/90 p-5 flex flex-col justify-between shadow-xs hover:shadow-md hover:border-blue-400/80 transition-all duration-200 group h-full">
@@ -31,8 +31,11 @@ export default function ServiceCard({ service }) {
             <img
               src={service.icon?.url}
               alt={service.name}
-              className="w-full h-full object-contain select-none"
+              width="48"
+              height="48"
               loading="lazy"
+              decoding="async"
+              className="w-full h-full object-contain select-none"
               onError={(e) => {
                 e.currentTarget.style.display = 'none';
                 if (e.currentTarget.parentElement) {
