@@ -4,6 +4,8 @@ import CatalogFilters from "./components/CatalogFilters";
 import ServiceCard from "./components/ServiceCard";
 import Pagination from "./components/Pagination";
 import Footer from "./components/Footer";
+import LegalNoticeBanner from "./components/LegalNoticeBanner";
+import AboutLegalModal from "./components/AboutLegalModal";
 import { CatalogSkeletonGrid } from "./components/CatalogSkeleton";
 
 const ServiceDetailModal = lazy(() => import("./components/ServiceDetailModal"));
@@ -49,6 +51,7 @@ export default function App() {
   });
 
   const [activeServiceDetails, setActiveServiceDetails] = useState(null);
+  const [isLegalModalOpen, setIsLegalModalOpen] = useState(false);
 
   // Guardar preferencia de tamaño de página
   const handleItemsPerPageChange = (size) => {
@@ -237,6 +240,9 @@ export default function App() {
 
   return (
     <div className="bg-[#F8FAFC] min-h-screen text-gray-800 antialiased flex flex-col justify-between">
+      {/* Banner de Aviso Legal y Educativo (Persistente/Descartable) */}
+      <LegalNoticeBanner onOpenLegalModal={() => setIsLegalModalOpen(true)} />
+
       {/* Navbar Superior con Switch de Entorno y Banderas */}
       <Header
         info={awsData?.info}
@@ -373,10 +379,11 @@ export default function App() {
         </div>
       </main>
 
-      {/* Footer */}
+      {/* Footer con Atribución Legal Obligatoria */}
       <Footer
         totalServices={services.length}
         version={awsData?.info?.version}
+        onOpenLegalModal={() => setIsLegalModalOpen(true)}
       />
 
       {/* Modal Accesible de Detalles con Lazy Loading */}
@@ -388,6 +395,12 @@ export default function App() {
           />
         </Suspense>
       )}
+
+      {/* Modal Completo: Acerca de, Licencia MIT y Descargo Legal */}
+      <AboutLegalModal
+        isOpen={isLegalModalOpen}
+        onClose={() => setIsLegalModalOpen(false)}
+      />
     </div>
   );
 }
