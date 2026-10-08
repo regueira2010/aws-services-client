@@ -1,6 +1,6 @@
-# AWS Cloud Catalog & Icons
+# AWS Cloud Community Catalog & Reference
 
-Interfaz web para explorar, filtrar y consultar la ficha técnica y los iconos oficiales de los 280 servicios del catálogo de AWS.
+Catálogo abierto y educativo para explorar fichas técnicas, niveles de capa gratuita, tips de certificación y recursos de los 280 servicios de AWS.
 
 ## Stack
 
@@ -10,14 +10,9 @@ Interfaz web para explorar, filtrar y consultar la ficha técnica y los iconos o
 - Lucide React
 - Oxlint
 
-## Requisitos previos
-
-- Node.js >= 20
-- npm >= 10
-
 ## Variables de entorno
 
-Crear un archivo `.env` en la raíz tomando como base `.env.example`:
+Crear `.env` en la raíz tomando como base `.env.example`:
 
 ```bash
 cp .env.example .env
@@ -36,14 +31,11 @@ npm install
 # Modo desarrollo (http://localhost:5173)
 npm run dev
 
-# Compilar para producción
+# Compilar para producción (dist/)
 npm run build
 
-# Previsualizar build local
+# Previsualizar build
 npm run preview
-
-# Ejecutar linter
-npm run lint
 ```
 
 ## API Backend
@@ -52,9 +44,9 @@ Base URL: `https://aws-services-api.onrender.com`
 
 | Método | Endpoint | Descripción |
 | :--- | :--- | :--- |
-| `GET` | `/api/v1/services` | Lista paginada del catálogo (soporta `page`, `limit` y cabeceras ETag / HTTP 304). |
-| `GET` | `/api/v1/services/{slug}` | Ficha técnica detallada, casos de uso, sinergias y tips de examen. |
-| `GET` | `/actuator/health` | Estado del servicio y disponibilidad de endpoints. |
+| `GET` | `/api/v1/services` | Lista paginada del catálogo (soporta `page`, `limit`, ETag / 304). |
+| `GET` | `/api/v1/services/{slug}` | Ficha detallada, casos de uso, sinergias y tips de examen. |
+| `GET` | `/actuator/health` | Estado del backend y chequeo de salud. |
 
 OpenAPI Spec: `https://aws-services-api.onrender.com/v3/api-docs`  
 Swagger UI: `https://aws-services-api.onrender.com/swagger-ui/index.html`
@@ -64,20 +56,28 @@ Swagger UI: `https://aws-services-api.onrender.com/swagger-ui/index.html`
 ```
 src/
 ├── services/
-│   └── awsApi.js          # Cliente HTTP con soporte ETag/304, reintentos y errores RFC 7807
+│   └── awsApi.js              # Cliente HTTP con toggle dual (Prod/Local), ETag/304 y reintentos
 ├── hooks/
-│   └── useDebounce.js     # Control de retardo para el input de búsqueda
+│   └── useDebounce.js         # Debounce para búsqueda en tiempo real
 ├── components/
-│   ├── Header.jsx         # Metadatos del catálogo y sincronización manual
-│   ├── CatalogFilters.jsx # Filtros por categoría, certificación, capa gratuita y estado
-│   ├── CatalogSkeleton.jsx# Estado de carga esquelético
-│   ├── ServiceCard.jsx    # Tarjeta de servicio con copia de icono y enlace oficial
-│   └── ServiceDetailModal.jsx # Ficha técnica modal con navegación accesible
-├── utils/
-│   └── serviceFilters.js  # Normalización de texto y mapeo de certificaciones
-├── App.jsx                # Estado global y orquestación
-└── main.jsx               # Montaje React DOM
+│   ├── Header.jsx             # Switch de backend (Prod/Local), badges y Swagger UI
+│   ├── CatalogFilters.jsx     # Filtros rápidos, selectores con conteos y filtros avanzados
+│   ├── CatalogSkeleton.jsx    # Grilla esquelética con pulso
+│   ├── Pagination.jsx         # Paginación (10, 20, 50 por página con elipsis)
+│   ├── ServiceCard.jsx        # Tarjeta concisa con 2 líneas de texto y enlace a docs
+│   ├── ServiceDetailModal.jsx # Ficha modal cargada bajo demanda (React.lazy)
+│   ├── LegalNoticeBanner.jsx  # Banner de aviso legal educativo descartable
+│   ├── AboutLegalModal.jsx    # Modal de transparencia, licencia MIT y atribución de marcas
+│   └── Footer.jsx             # Pie de página con recursos oficiales y notas legales
+└── utils/
+    └── serviceFilters.js      # Diccionario dinámico de certificaciones y capa gratuita
 ```
 
-- **Caché y Red:** Los 280 servicios se descargan en una sola petición (`limit=300`, ~35 KB comprimidos) y se persisten en `localStorage`. Las peticiones subsiguientes envían la cabecera `If-None-Match: <etag>`; si no hay cambios, el backend responde `304 Not Modified` y se reutiliza la copia local.
-- **Búsqueda en cliente:** Búsqueda en memoria sobre nombres, slugs, categorías, tags y casos de uso con debounce de 200 ms.
+- **Rendimiento:** Carga inicial dividida en chunks (`vendor`, `icons`, `ServiceDetailModal` vía `React.lazy`). Petición única de los 280 servicios persistida en `localStorage` con validación condicional `If-None-Match`.
+- **Despliegue:** Configurado con `base: './'` y workflow de GitHub Actions (`.github/workflows/deploy.yml`) con fallback `public/404.html`.
+
+## Licencia y Aviso Legal
+
+- **Licencia:** Distribuido bajo [Licencia MIT](LICENSE) con fines puramente educativos y sin fines de lucro.
+- **Aviso:** Proyecto no oficial e independiente. No está afiliado, respaldado ni patrocinado por Amazon Web Services, Inc.
+- **Marcas:** Amazon Web Services y el logotipo de AWS son marcas comerciales registradas de Amazon.com, Inc. o sus filiales.
