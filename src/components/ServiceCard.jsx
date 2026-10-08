@@ -17,6 +17,10 @@ export default function ServiceCard({ service }) {
   const isDeprecated = service.metadata?.status === 'deprecated';
   const freeTierCategory = getFreeTierCategory(service);
 
+  // Priorizar documentation_url de la API con fallback seguro
+  const rawDocUrl = service.details?.documentation_url || service.details?.aws_doc_url || service.documentation_url;
+  const docUrl = typeof rawDocUrl === 'string' && rawDocUrl.startsWith('https://') ? rawDocUrl : null;
+
   return (
     <div className="bg-white rounded-2xl border border-gray-200/90 p-5 flex flex-col justify-between shadow-xs hover:shadow-md hover:border-blue-400/80 transition-all duration-200 group h-full">
       {/* Top Section: Header & Identificadores */}
@@ -109,9 +113,9 @@ export default function ServiceCard({ service }) {
       {/* Bottom Section: Footer con Acciones Claras */}
       <div className="flex items-center justify-between pt-3.5 border-t border-gray-100 mt-3">
         <div className="flex items-center gap-2">
-          {service.details?.aws_doc_url?.startsWith('https://') && (
+          {docUrl && (
             <a
-              href={service.details.aws_doc_url}
+              href={docUrl}
               target="_blank"
               rel="noopener noreferrer"
               onClick={(e) => e.stopPropagation()}

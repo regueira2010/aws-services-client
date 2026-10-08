@@ -1,6 +1,40 @@
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "https://aws-services-api.onrender.com";
-const CACHE_KEY = "aws_catalog_data_v1";
-const ETAG_KEY = "aws_catalog_etag_v1";
+const DEFAULT_PROD_URL = "https://aws-services-api.onrender.com";
+const DEFAULT_LOCAL_URL = "http://localhost:8080";
+
+export const API_ENVIRONMENTS = {
+  prod: {
+    id: "prod",
+    name: "Producción",
+    badge: "Cloud (Render)",
+    flag: "☁️",
+    url: import.meta.env.VITE_API_BASE_URL || DEFAULT_PROD_URL,
+  },
+  local: {
+    id: "local",
+    name: "Local",
+    badge: "Localhost :8080",
+    flag: "💻",
+    url: DEFAULT_LOCAL_URL,
+  },
+};
+
+const STORAGE_ENV_KEY = "aws_catalog_api_env";
+
+export function getActiveEnvironment() {
+  const saved = localStorage.getItem(STORAGE_ENV_KEY);
+  return saved && API_ENVIRONMENTS[saved] ? saved : "prod";
+}
+
+export function setActiveEnvironment(envKey) {
+  if (API_ENVIRONMENTS[envKey]) {
+    localStorage.setItem(STORAGE_ENV_KEY, envKey);
+  }
+}
+
+export function getApiBaseUrl(envKey) {
+  const current = API_ENVIRONMENTS[envKey] || API_ENVIRONMENTS.prod;
+  return current.url;
+}
 
 /**
  * Representa un error estructurado según RFC 7807 (Problem Details) o HTTP estándar
@@ -20,14 +54,13 @@ export class ApiError extends Error {
 }
 
 /**
- * Función fetch resiliente con timeout y reintentos exponenciales para tolerar Cold Starts de Render
+ * Función fetch resiliente con timeout y reintentos exponenciales
  */
-async function fetchWithRetry(url, options = {}, retries = 2, delayMs = 3000) {
+async function fetchWithRetry(url, options = {}, retries = 2, delayMs = 2000) {
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
       const controller = new AbortController();
-      // Timeout holgado para Render (Cold Starts de hasta 35s)
-      const timeoutId = setTimeout(() => controller.abort(), options.timeoutMs || 35000);
+      const timeoutId = setTimeout(() => controller.abort(), options.timeoutMs || 30000);
 
       const response = await fetch(url, {
         ...options,
@@ -42,32 +75,35 @@ async function fetchWithRetry(url, options = {}, retries = 2, delayMs = 3000) {
         if (err.name === "AbortError") {
           throw new ApiError(504, {
             title: "Tiempo de espera agotado",
-            detail: "El servidor tardó demasiado en responder (posible Cold Start de Render).",
+            detail: `El servidor tardó demasiado en responder en ${url}.`,
           });
         }
         throw err;
       }
-      // Backoff
       await new Promise((res) => setTimeout(res, delayMs * (attempt + 1)));
     }
   }
 }
 
 /**
- * Obtiene el catálogo completo de servicios AWS (280 elementos)
- * Aprovecha ETag / If-None-Match para devolver respuesta instantánea (304) y cachear en localStorage
+ * Obtiene el catálogo completo de servicios AWS
+ * Permite alternar entre 'prod' y 'local' con caché independiente
  */
-export async function fetchAwsServicesCatalog(forceRefresh = false) {
-  const cachedDataStr = localStorage.getItem(CACHE_KEY);
-  const cachedEtag = localStorage.getItem(ETAG_KEY);
+export async function fetchAwsServicesCatalog(env = "prod", forceRefresh = false) {
+  const apiBase = getApiBaseUrl(env);
+  const cacheKey = `aws_catalog_data_${env}_v1`;
+  const etagKey = `aws_catalog_etag_${env}_v1`;
+
+  const cachedDataStr = localStorage.getItem(cacheKey);
+  const cachedEtag = localStorage.getItem(etagKey);
 
   let cachedData = null;
   if (cachedDataStr) {
     try {
       cachedData = JSON.parse(cachedDataStr);
     } catch {
-      localStorage.removeItem(CACHE_KEY);
-      localStorage.removeItem(ETAG_KEY);
+      localStorage.removeItem(cacheKey);
+      localStorage.removeItem(etagKey);
     }
   }
 
@@ -80,15 +116,17 @@ export async function fetchAwsServicesCatalog(forceRefresh = false) {
   }
 
   try {
-    const response = await fetchWithRetry(`${API_BASE}/api/v1/services?limit=300`, {
+    const response = await fetchWithRetry(`${apiBase}/api/v1/services?limit=300`, {
       headers,
     });
 
-    // 304 Not Modified: Retornamos los datos locales sin transferir el payload
+    // 304 Not Modified
     if (response.status === 304 && cachedData) {
       return {
         data: cachedData,
         fromCache: true,
+        env,
+        url: apiBase,
       };
     }
 
@@ -97,7 +135,7 @@ export async function fetchAwsServicesCatalog(forceRefresh = false) {
       try {
         problemDetail = await response.json();
       } catch {
-        // En caso de que no devuelva JSON
+        // En caso de que no sea JSON
       }
       throw new ApiError(response.status, problemDetail);
     }
@@ -107,8 +145,8 @@ export async function fetchAwsServicesCatalog(forceRefresh = false) {
 
     if (newEtag && data) {
       try {
-        localStorage.setItem(ETAG_KEY, newEtag);
-        localStorage.setItem(CACHE_KEY, JSON.stringify(data));
+        localStorage.setItem(etagKey, newEtag);
+        localStorage.setItem(cacheKey, JSON.stringify(data));
       } catch (storageErr) {
         console.warn("No se pudo guardar catálogo en localStorage:", storageErr);
       }
@@ -117,15 +155,18 @@ export async function fetchAwsServicesCatalog(forceRefresh = false) {
     return {
       data,
       fromCache: false,
+      env,
+      url: apiBase,
     };
   } catch (err) {
-    // Si falla la red pero tenemos datos locales en caché, los usamos como salvaguarda
     if (cachedData) {
-      console.warn("Fallo de conexión, utilizando datos en caché local:", err);
+      console.warn(`Fallo de conexión a ${apiBase}, usando caché previa:`, err);
       return {
         data: cachedData,
         fromCache: true,
         stale: true,
+        env,
+        url: apiBase,
       };
     }
     throw err;
@@ -135,19 +176,12 @@ export async function fetchAwsServicesCatalog(forceRefresh = false) {
 /**
  * Obtiene la ficha técnica individual detallada de un servicio por su slug
  */
-export async function fetchServiceBySlug(slug) {
-  const response = await fetchWithRetry(`${API_BASE}/api/v1/services/${encodeURIComponent(slug)}`);
+export async function fetchServiceBySlug(slug, env = "prod") {
+  const apiBase = getApiBaseUrl(env);
+  const response = await fetchWithRetry(`${apiBase}/api/v1/services/${encodeURIComponent(slug)}`);
   if (!response.ok) {
     const problemDetail = await response.json().catch(() => null);
     throw new ApiError(response.status, problemDetail);
   }
   return response.json();
-}
-
-/**
- * Health check para monitorizar el estado de la API
- */
-export async function checkApiHealth() {
-  const response = await fetchWithRetry(`${API_BASE}/actuator/health`, { timeoutMs: 10000 });
-  return response.ok;
 }

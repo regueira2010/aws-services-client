@@ -6,7 +6,13 @@ import ServiceDetailModal from "./components/ServiceDetailModal";
 import Pagination from "./components/Pagination";
 import Footer from "./components/Footer";
 import { CatalogSkeletonGrid } from "./components/CatalogSkeleton";
-import { fetchAwsServicesCatalog, ApiError } from "./services/awsApi";
+import {
+  fetchAwsServicesCatalog,
+  getActiveEnvironment,
+  setActiveEnvironment,
+  API_ENVIRONMENTS,
+  ApiError,
+} from "./services/awsApi";
 import { useDebounce } from "./hooks/useDebounce";
 import { getFreeTierCategory, normalizeSearchText } from "./utils/serviceFilters";
 import { Info, AlertTriangle, RefreshCw } from "lucide-react";
@@ -14,6 +20,7 @@ import { Info, AlertTriangle, RefreshCw } from "lucide-react";
 const STORAGE_PAGE_SIZE_KEY = "aws_catalog_items_per_page";
 
 export default function App() {
+  const [currentEnv, setCurrentEnv] = useState(() => getActiveEnvironment());
   const [awsData, setAwsData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -55,7 +62,7 @@ export default function App() {
     setCurrentPage(1);
   }, [debouncedSearch]);
 
-  const loadData = useCallback(async (force = false) => {
+  const loadData = useCallback(async (env = currentEnv, force = false) => {
     try {
       if (force) {
         setIsRefreshing(true);
@@ -64,21 +71,31 @@ export default function App() {
       }
       setError(null);
 
-      const response = await fetchAwsServicesCatalog(force);
+      const response = await fetchAwsServicesCatalog(env, force);
       setAwsData(response.data);
       setIsCached(response.fromCache);
     } catch (err) {
-      console.error("Error al cargar servicios AWS:", err);
+      console.error(`Error al cargar servicios AWS (${env}):`, err);
       setError(err);
+      setAwsData(null);
     } finally {
       setLoading(false);
       setIsRefreshing(false);
     }
-  }, []);
+  }, [currentEnv]);
 
   useEffect(() => {
-    loadData(false);
-  }, [loadData]);
+    loadData(currentEnv, false);
+  }, [currentEnv, loadData]);
+
+  // Cambiar entre Backend Producción y Local
+  const handleSwitchEnv = (newEnv) => {
+    if (newEnv !== currentEnv) {
+      setCurrentEnv(newEnv);
+      setActiveEnvironment(newEnv);
+      setCurrentPage(1);
+    }
+  };
 
   const services = useMemo(() => awsData?.results || [], [awsData]);
 
@@ -212,46 +229,47 @@ export default function App() {
 
   const handlePageChange = (newPage) => {
     setCurrentPage(newPage);
-    // Desplazamiento suave al tope del catálogo
     window.scrollTo({ top: 120, behavior: "smooth" });
   };
 
+  const activeEnvConfig = API_ENVIRONMENTS[currentEnv] || API_ENVIRONMENTS.prod;
+
   return (
     <div className="bg-[#F8FAFC] min-h-screen text-gray-800 antialiased flex flex-col justify-between">
-      {/* Navbar Superior */}
+      {/* Navbar Superior con Switch de Entorno y Banderas */}
       <Header
         info={awsData?.info}
         isCached={isCached}
         isRefreshing={isRefreshing}
-        onRefresh={() => loadData(true)}
+        onRefresh={() => loadData(currentEnv, true)}
+        currentEnv={currentEnv}
+        onSwitchEnv={handleSwitchEnv}
       />
 
       {/* Contenedor Principal */}
       <main className="max-w-7xl mx-auto px-4 py-6 sm:px-6 lg:px-8 flex-1 w-full">
-        {/* Banner de Error RFC 7807 o Red */}
+        {/* Banner de Error RFC 7807 o Servidor Apagado */}
         {error && (
           <div className="mb-6 bg-red-50 border border-red-200 p-5 rounded-2xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 shadow-xs">
             <div className="flex items-start gap-3">
               <AlertTriangle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
               <div>
                 <h3 className="text-sm font-bold text-red-900">
-                  {error instanceof ApiError ? error.title : "Fallo de conexión con el catálogo"}
+                  {error instanceof ApiError ? error.title : "Fallo de conexión con el origen de datos"}
                 </h3>
                 <p className="text-xs text-red-700 mt-1">
-                  {error.message || "No se pudo sincronizar con la API en producción. Verifica tu conexión."}
+                  {error.message || `No se pudo conectar a ${activeEnvConfig.url}.`}
                 </p>
-                {error.invalidParams && (
-                  <ul className="mt-2 text-xs text-red-600 list-disc list-inside">
-                    {error.invalidParams.map((p, i) => (
-                      <li key={i}>{p.name}: {p.reason}</li>
-                    ))}
-                  </ul>
+                {currentEnv === "local" && (
+                  <p className="text-xs text-purple-700 mt-2 font-medium">
+                    💡 Asegúrate de tener tu backend local corriendo en <code>http://localhost:8080</code> o cambia a modo ☁️ Producción con el switch superior.
+                  </p>
                 )}
               </div>
             </div>
             <button
               type="button"
-              onClick={() => loadData(true)}
+              onClick={() => loadData(currentEnv, true)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl self-start sm:self-auto cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
@@ -279,7 +297,7 @@ export default function App() {
           hasActiveFilters={hasActiveFilters}
         />
 
-        {/* Barra superior compacta con conteo y selector de cantidad */}
+        {/* Barra superior compacta de paginación */}
         {!loading && filteredServices.length > 0 && (
           <div className="mt-6 mb-3">
             <Pagination
@@ -335,7 +353,7 @@ export default function App() {
             <div className="text-center py-16 bg-white rounded-2xl border border-gray-200 shadow-xs">
               <Info className="w-12 h-12 text-gray-400 mx-auto mb-3" />
               <h3 className="text-base font-semibold text-gray-800">
-                No se encontraron servicios de AWS coincidentes
+                No se encontraron servicios coincidentes
               </h3>
               <p className="text-xs text-gray-500 mt-1 max-w-sm mx-auto">
                 Prueba buscando por palabras clave diferentes o limpia los filtros activos.

@@ -23,6 +23,7 @@ export default function ServiceDetailModal({ service, onClose }) {
   if (!service) return null;
 
   const isHttps = (url) => typeof url === "string" && (url.startsWith("https://") || url.startsWith("/"));
+  const docUrl = service.details?.documentation_url || service.details?.aws_doc_url || service.documentation_url;
 
   return (
     <div
@@ -191,9 +192,9 @@ export default function ServiceDetailModal({ service, onClose }) {
 
         {/* Modal Footer con validación estricta de URLs externas */}
         <div className="p-4 bg-gray-50 border-t border-gray-100 flex items-center justify-end gap-3">
-          {isHttps(service.details?.aws_doc_url) && (
+          {isHttps(docUrl) && (
             <a
-              href={service.details.aws_doc_url}
+              href={docUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="bg-white hover:bg-gray-100 border border-gray-200 text-gray-700 text-xs font-semibold py-2 px-4 rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"

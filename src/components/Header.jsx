@@ -1,25 +1,46 @@
 import React from "react";
-import { Layers, Tag, Calendar, RefreshCw, CheckCircle2, BookOpen, ExternalLink } from "lucide-react";
+import { Layers, Tag, Calendar, RefreshCw, CheckCircle2, BookOpen, ExternalLink, Server } from "lucide-react";
+import { API_ENVIRONMENTS } from "../services/awsApi";
 
-export default function Header({ info, isCached, isRefreshing, onRefresh }) {
+export default function Header({
+  info,
+  isCached,
+  isRefreshing,
+  onRefresh,
+  currentEnv,
+  onSwitchEnv,
+}) {
+  const activeEnvConfig = API_ENVIRONMENTS[currentEnv] || API_ENVIRONMENTS.prod;
+
   return (
     <header className="bg-white border-b border-gray-200 sticky top-0 z-20 shadow-xs">
       <div className="max-w-7xl mx-auto px-4 py-3 sm:px-6 lg:px-8 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-        {/* Brand / Logo */}
+        {/* Brand / Logo + Flags de Entorno */}
         <div className="flex items-center gap-3">
-          <div className="bg-[#1A56DB] text-white p-2 rounded-xl shadow-md shadow-blue-100 flex items-center justify-center shrink-0">
-            <Layers className="w-5 h-5" />
+          <div className="bg-[#232F3E] text-white p-2 rounded-xl shadow-md shadow-gray-200 flex items-center justify-center shrink-0 border border-gray-700">
+            <Layers className="w-5 h-5 text-[#FF9900]" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-lg font-bold text-gray-900 tracking-tight">
                 AWS Cloud Catalog
               </h1>
-              <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200/60 uppercase">
-                Prod API
-              </span>
+
+              {/* Bandera / Badge Dinámico del Origen de Datos */}
+              <div
+                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-bold border transition-colors ${
+                  currentEnv === "prod"
+                    ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                    : "bg-purple-50 text-purple-800 border-purple-200"
+                }`}
+                title={`Consumiendo desde: ${activeEnvConfig.url}`}
+              >
+                <span>{activeEnvConfig.flag}</span>
+                <span>{activeEnvConfig.badge}</span>
+              </div>
             </div>
-            <div className="flex items-center gap-2 text-[11px] text-gray-500 mt-0.5">
+
+            <div className="flex items-center gap-2 text-[11px] text-gray-500 mt-0.5 flex-wrap">
               <span className="flex items-center gap-1 font-mono">
                 <Tag className="w-3 h-3 text-gray-400" /> v{info?.version || "1.0.0"}
               </span>
@@ -43,28 +64,48 @@ export default function Header({ info, isCached, isRefreshing, onRefresh }) {
           </div>
         </div>
 
-        {/* Navbar Actions & External Docs */}
+        {/* Switch de Backend + Acciones */}
         <div className="flex items-center gap-2 self-start md:self-auto flex-wrap">
-          <a
-            href="https://aws-services-api.onrender.com/swagger-ui/index.html"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl text-gray-700 bg-gray-50 hover:bg-gray-100 border border-gray-200 transition-colors"
-            title="Explorar endpoints en Swagger UI interactivo"
-          >
-            <BookOpen className="w-3.5 h-3.5 text-gray-500" />
-            <span>Swagger UI</span>
-            <ExternalLink className="w-3 h-3 text-gray-400" />
-          </a>
+          {/* Switch de Selección de Backend (Botones Prod / Local) */}
+          <div className="inline-flex items-center bg-gray-100 p-1 rounded-xl border border-gray-200/80">
+            <button
+              type="button"
+              onClick={() => onSwitchEnv("prod")}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                currentEnv === "prod"
+                  ? "bg-white text-emerald-800 shadow-2xs border border-gray-200/60"
+                  : "text-gray-600 hover:text-gray-900"
+              }`}
+              title="Consumir API en Producción (Render Cloud)"
+            >
+              <span>☁️</span>
+              <span>Producción</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onSwitchEnv("local")}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                currentEnv === "local"
+                  ? "bg-white text-purple-800 shadow-2xs border border-gray-200/60"
+                  : "text-gray-600 hover:text-gray-900"
+              }`}
+              title="Consumir API en Servidor Local (localhost:8080)"
+            >
+              <span>💻</span>
+              <span>Local :8080</span>
+            </button>
+          </div>
 
           <a
-            href="https://aws.amazon.com/console/"
+            href={`${activeEnvConfig.url}/swagger-ui/index.html`}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl text-gray-700 bg-gray-50 hover:bg-gray-100 border border-gray-200 transition-colors"
-            title="Consola oficial de AWS"
+            title="Explorar endpoints en Swagger UI"
           >
-            <span>AWS Console</span>
+            <BookOpen className="w-3.5 h-3.5 text-gray-500" />
+            <span className="hidden sm:inline">Swagger</span>
             <ExternalLink className="w-3 h-3 text-gray-400" />
           </a>
 
@@ -72,11 +113,11 @@ export default function Header({ info, isCached, isRefreshing, onRefresh }) {
             type="button"
             onClick={onRefresh}
             disabled={isRefreshing}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl text-white bg-[#1A56DB] hover:bg-[#1A4BBD] active:scale-95 transition-all disabled:opacity-60 cursor-pointer shadow-xs ml-1"
-            title="Validar cambios en el catálogo contra la API"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl text-white bg-[#1A56DB] hover:bg-[#1A4BBD] active:scale-95 transition-all disabled:opacity-60 cursor-pointer shadow-xs"
+            title="Refrescar catálogo"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-white" : "text-blue-100"}`} />
-            <span>{isRefreshing ? "Sincronizando..." : "Sincronizar"}</span>
+            <span className="hidden sm:inline">{isRefreshing ? "Sincronizando..." : "Sincronizar"}</span>
           </button>
         </div>
       </div>
