@@ -1,6 +1,6 @@
 # AWS Cloud Community Catalog & Reference
 
-Catálogo abierto y educativo para explorar fichas técnicas, niveles de capa gratuita, tips de certificación y recursos de los 280 servicios de AWS.
+Catálogo abierto de AWS: Explora fichas técnicas, niveles gratuitos, tips de examen y recursos para aprender y aportar.
 
 ## Stack
 
