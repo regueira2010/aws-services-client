@@ -1,13 +1,17 @@
 import React from "react";
 import { Sparkles } from "lucide-react";
 
-export function CatalogSkeletonGrid({ count = 6 }) {
+export function CatalogSkeletonGrid({ count = 6, slowLoad = false }) {
   return (
     <div className="space-y-6">
       {/* Mensaje sutil y amigable orientado a la experiencia de usuario */}
       <div className="flex items-center justify-center gap-2 text-xs font-medium text-gray-500 bg-white border border-gray-100 rounded-xl py-3 px-4 shadow-2xs max-w-md mx-auto">
-        <Sparkles className="w-4 h-4 text-blue-500 animate-pulse" />
-        <span>Cargando el catálogo de servicios de AWS...</span>
+        <Sparkles className="w-4 h-4 text-blue-500 animate-pulse shrink-0" />
+        <span>
+          {slowLoad
+            ? "Conectando con el servicio, esto puede tardar unos segundos..."
+            : "Cargando el catálogo de servicios de AWS..."}
+        </span>
       </div>
 
       {/* Grilla de Skeletons con efecto pulso */}

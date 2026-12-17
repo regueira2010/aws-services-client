@@ -26,8 +26,10 @@ export default function App() {
   const [currentEnv, setCurrentEnv] = useState(() => getActiveEnvironment());
   const [awsData, setAwsData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [slowLoad, setSlowLoad] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isCached, setIsCached] = useState(false);
+  const [isStale, setIsStale] = useState(false);
   const [error, setError] = useState(null);
 
   // Filtros
@@ -67,23 +69,32 @@ export default function App() {
   }, [debouncedSearch]);
 
   const loadData = useCallback(async (env = currentEnv, force = false) => {
+    let slowTimer = null;
     try {
       if (force) {
         setIsRefreshing(true);
       } else {
         setLoading(true);
+        setSlowLoad(false);
+        slowTimer = setTimeout(() => setSlowLoad(true), 4000);
       }
       setError(null);
 
-      const response = await fetchAwsServicesCatalog(env, force);
+      const response = await fetchAwsServicesCatalog(env, force, {
+        onRetry: () => setSlowLoad(true),
+      });
       setAwsData(response.data);
       setIsCached(response.fromCache);
+      setIsStale(Boolean(response.stale));
     } catch (err) {
       console.error(`Error al cargar servicios AWS (${env}):`, err);
       setError(err);
       setAwsData(null);
+      setIsStale(false);
     } finally {
+      if (slowTimer) clearTimeout(slowTimer);
       setLoading(false);
+      setSlowLoad(false);
       setIsRefreshing(false);
     }
   }, [currentEnv]);
@@ -285,6 +296,20 @@ export default function App() {
           </div>
         )}
 
+        {/* Aviso sutil si se muestra caché local por fallo temporal */}
+        {isStale && !error && (
+          <div className="mb-4 bg-amber-50 border border-amber-200/80 px-4 py-2.5 rounded-xl flex items-center justify-between gap-3 text-xs text-amber-800">
+            <span>Mostrando una copia guardada temporalmente mientras se restablece la conexión.</span>
+            <button
+              type="button"
+              onClick={() => loadData(currentEnv, true)}
+              className="font-semibold underline hover:text-amber-950 shrink-0 cursor-pointer"
+            >
+              Reintentar
+            </button>
+          </div>
+        )}
+
         {/* Panel de Filtros */}
         <CatalogFilters
           searchInput={searchInput}
@@ -324,7 +349,7 @@ export default function App() {
         {/* Grilla de Servicios */}
         <div className="mt-3">
           {loading ? (
-            <CatalogSkeletonGrid count={itemsPerPage > 20 ? 12 : itemsPerPage} />
+            <CatalogSkeletonGrid count={itemsPerPage > 20 ? 12 : itemsPerPage} slowLoad={slowLoad} />
           ) : filteredServices.length > 0 ? (
             <>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
